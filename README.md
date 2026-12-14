@@ -1,19 +1,11 @@
-
 # Installation
 ```bash
 docker compose up -d --build
-docker compose exec svd_php composer install
-docker compose exec svd_php npm ci
 ```
 
-* Site : http://localhost:8026
+* Site : http://localhost:8026 (autre port : `APP_PORT=8080 docker compose up -d --build`)
 
-# Debug
-## Remettre les droits utilisateur linux
-```bash
-user=$(users | awk '{print $1}')
-sudo chown -R "${user}:domain users" .
-```
+Les assets sont recompilés à chaque modification (`svd_watcher`). Logs : `docker compose logs -f`.
 
 ### Licence
 

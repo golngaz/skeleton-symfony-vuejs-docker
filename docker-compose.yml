@@ -1,58 +1,48 @@
+x-app: &app
+  build:
+    context: .
+    dockerfile: Dockerfile
+  restart: unless-stopped
+  volumes:
+    - ./app/:/var/www/app
+  working_dir: /var/www/app
+  environment:
+    - APP_ENV=dev
+    - APP_DEBUG=1
+
 services:
   svd_php:
+    <<: *app
     container_name: svd_php
-    restart: unless-stopped
-    build:
-      context: .
-      dockerfile: Dockerfile
-    volumes:
-      - ./app/:/var/www/app
-    working_dir: /var/www/app
-    environment:
-      - APP_ENV=dev
-      - APP_DEBUG=1
-#      - DATABASE_URL=mysql://symfony:symfony@mysql:3306/symfony
-#    depends_on:
-#      - mysql
+    healthcheck:
+      # prêt quand l'entrypoint a fini d'installer et a lancé php-fpm
+      test: ["CMD", "grep", "-q", "php-fpm", "/proc/1/comm"]
+      interval: 5s
+      timeout: 3s
+      retries: 120
+
   svd_watcher:
+    <<: *app
     container_name: svd_watcher
-    restart: unless-stopped
     command: ["npm", "run", "watch"]
-    build:
-      context: .
-      dockerfile: Dockerfile
-    volumes:
-      - ./app/:/var/www/app
-    working_dir: /var/www/app
-    environment:
-      - APP_ENV=dev
-      - APP_DEBUG=1
+    healthcheck:
+      # prêt quand les assets ont été compilés une première fois
+      test: ["CMD", "test", "-f", "public/build/entrypoints.json"]
+      interval: 5s
+      timeout: 3s
+      retries: 120
 
   svd_nginx:
     image: nginx:stable-alpine
     container_name: svd_nginx
     restart: unless-stopped
     ports:
-      - "8026:80"
+      - "${APP_PORT:-8026}:80"
     volumes:
       - ./app/:/var/www/app
       - ./config/nginx/default.conf:/etc/nginx/conf.d/default.conf
     depends_on:
-      - svd_php
-
-#  mysql:
-#    image: mysql:8.0
-#    container_name: svd_mysql
-#    restart: always
-#    environment:
-#      MYSQL_DATABASE: symfony
-#      MYSQL_USER: symfony
-#      MYSQL_PASSWORD: symfony
-#      MYSQL_ROOT_PASSWORD: root
-#    ports:
-#      - "3306:3306"
-#    volumes:
-#      - db_data:/var/lib/mysql
-
-volumes:
-  db_data:
+      svd_php:
+        condition: service_healthy
+      svd_watcher:
+        condition: service_healthy
